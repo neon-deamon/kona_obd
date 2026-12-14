@@ -13,7 +13,7 @@ from typing import Any, Callable, Dict, List, Optional
 from . import pids
 from .analytics import Analytics
 from .dtc import explain, parse_mode03
-from .elm327 import Elm327, ObdLink
+from .elm327 import ObdLink, make_adapter
 from .protocol import NegativeResponse, ObdError
 from .simulator import SimulatedElm
 from .storage import Storage
@@ -96,11 +96,14 @@ class Collector:
 
     # ------------------------------------------------------------ Verbindung
     def connect(self, mode: str, port: Optional[str] = None, baud: Optional[int] = None,
-                sim_factor: float = 10.0) -> Dict[str, Any]:
+                sim_factor: float = 10.0, transport: str = "usb", host: Optional[str] = None,
+                tcp_port: Optional[int] = None, address: Optional[str] = None) -> Dict[str, Any]:
+        """mode: sim | elm (echtes Auto). transport (nur elm): usb | bt | wifi | ble."""
         self.disconnect()
-        store = self.open_store(mode)
-        link: ObdLink = SimulatedElm(sim_factor) if mode == "sim" else Elm327(port, baud)
+        link: ObdLink = SimulatedElm(sim_factor) if mode == "sim" else \
+            make_adapter(transport, port, baud, host, tcp_port, address)
         info = link.open()
+        store = self.open_store(mode)
         if mode == "sim":  # Simulationszeit läuft vor; nach Neustart nicht in die Vergangenheit springen
             last = store.query("SELECT MAX(ts) AS t FROM samples")[0]["t"]
             if last and last > link.clock.sim0:
@@ -110,7 +113,12 @@ class Collector:
         ts = self.now()
         self.session_id = store.insert("sessions", {"start_ts": ts, "mode": mode, "adapter": info})
         self.analytics = Analytics(store, self.session_id)
-        self.status = {"connected": True, "mode": mode, "port": port, "adapter": info,
+        where = {"wifi": f"WLAN {getattr(link, 'host', '')}", "ble": "Bluetooth LE"}.get(transport) \
+            if mode != "sim" else None
+        if mode != "sim" and not where:
+            where = port or address
+        self.status = {"connected": True, "mode": mode, "transport": transport if mode != "sim" else None,
+                       "port": where, "adapter": info,
                        "message": "Verbunden", "errors": 0, "queries": 0, "since": ts,
                        "db": store.path}
         log.info("Verbunden (%s): %s", mode, info)

@@ -15,5 +15,7 @@ if not exist .venv\Scripts\python.exe (
   %PY% -m venv .venv
 )
 .venv\Scripts\python.exe -m pip install -q --disable-pip-version-check -r requirements.txt
+rem Optional fuer Bluetooth-LE-Adapter; ohne Internet oder bei Fehlern laeuft die App trotzdem
+.venv\Scripts\python.exe -c "import bleak" 2>nul || .venv\Scripts\python.exe -m pip install -q --disable-pip-version-check -r requirements-ble.txt 2>nul
 .venv\Scripts\python.exe -m konadash %*
 pause

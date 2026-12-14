@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlparse
 from . import pids
 from .analytics import DEFAULT_SETTINGS, SPEED_BANDS
 from .collector import Collector
-from .elm327 import list_ports
+from .elm327 import ble_available, ble_scan, list_ports
 from .storage import SAMPLE_COLS
 
 log = logging.getLogger("konadash.http")
@@ -150,13 +150,23 @@ def make_handler(col: Collector):
                                                  "interval": r.interval} for r in pids.REQUESTS]})
             if p == "ports":
                 return self._json(list_ports())
+            if p == "ble/scan":
+                if not ble_available():
+                    return self._json({"available": False, "devices": []})
+                return self._json({"available": True, "devices": ble_scan(5.0)})
             if p == "connect" and method == "POST":
                 b = self._body()
                 mode = b.get("mode", "sim")
-                if mode == "elm" and not b.get("port"):
-                    raise ValueError("Bitte einen COM-Port auswählen")
+                transport = b.get("transport") or "usb"
+                if mode in ("usb", "bt", "wifi", "ble"):  # Oberfläche schickt den Weg als Modus
+                    transport, mode = mode, "elm"
+                if mode != "sim":
+                    mode = "elm"
                 return self._json(col.connect(mode, b.get("port"), int(b["baud"]) if b.get("baud") else None,
-                                              float(b.get("sim_factor") or 10)))
+                                              float(b.get("sim_factor") or 10), transport=transport,
+                                              host=b.get("host"),
+                                              tcp_port=int(b["tcp_port"]) if b.get("tcp_port") else None,
+                                              address=b.get("address")))
             if p == "disconnect" and method == "POST":
                 col.disconnect()
                 return self._json(col.status)

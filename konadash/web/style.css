@@ -79,6 +79,8 @@ button.primary { background: var(--charge); border-color: var(--charge); color: 
 button.primary:hover { filter: brightness(1.08); }
 button:disabled { opacity: .45; cursor: default; }
 .conn .row button { flex: 1; }
+.conn-hint { margin: 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.conn-hint:empty { display: none; }
 
 /* ------------------------------------------------------------ Inhalt */
 main { padding: 28px 32px 60px; max-width: 1480px; width: 100%; min-width: 0; }

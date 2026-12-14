@@ -25,9 +25,16 @@
     <div class="status"><span class="dot" id="conn-dot"></span><span id="conn-text">Nicht verbunden</span></div>
     <select id="mode" aria-label="Datenquelle">
       <option value="sim">Simulation</option>
-      <option value="elm">OBD-Adapter (USB)</option>
+      <option value="usb">Adapter: USB</option>
+      <option value="bt">Adapter: Bluetooth</option>
+      <option value="ble">Adapter: Bluetooth LE</option>
+      <option value="wifi">Adapter: WLAN</option>
     </select>
     <div class="row" id="port-row" style="display:none"><select id="port" aria-label="COM-Port" style="flex:1"></select><button id="btn-ports" title="COM-Ports neu suchen" aria-label="COM-Ports neu suchen" style="flex:none">↻</button></div>
+    <div class="row" id="bt-row" style="display:none"><input id="bt-mac" placeholder="oder MAC-Adresse" aria-label="MAC-Adresse des Bluetooth-Adapters (optional)"></div>
+    <div class="row" id="ble-row" style="display:none"><select id="ble-dev" aria-label="Bluetooth-LE-Gerät" style="flex:1"><option value="">Erst suchen →</option></select><button id="btn-ble" title="Bluetooth-LE-Geräte suchen" aria-label="Bluetooth-LE-Geräte suchen" style="flex:none">↻</button></div>
+    <div class="row" id="wifi-row" style="display:none"><input id="wifi-host" value="192.168.0.10" aria-label="IP-Adresse des WLAN-Adapters" style="flex:2"><input id="wifi-port" value="35000" inputmode="numeric" aria-label="TCP-Port des WLAN-Adapters" style="flex:1;min-width:0"></div>
+    <p class="conn-hint" id="conn-hint"></p>
     <div class="row"><button id="btn-connect" class="primary">Verbinden</button><button id="btn-disconnect" style="display:none">Trennen</button></div>
   </div>
 </aside>

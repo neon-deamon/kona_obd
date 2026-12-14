@@ -48,20 +48,55 @@ seg("#heat-range", (d) => { heatRange = +d.r; slow(); });
 seg("#hist-range", (d) => { histRange = +d.r; slow(); });
 
 // ------------------------------------------------------------ Verbindung
-$("#mode").addEventListener("change", () => {
-  const elm = $("#mode").value === "elm";
-  $("#port-row").style.display = elm ? "" : "none";
-  if (elm) loadPorts();
-});
+const CONN_HINTS = {
+  usb: "Adapter einstecken. Fehlt der COM-Port, braucht er meist einen CH340- oder FTDI-Treiber.",
+  bt: "Adapter erst in Windows koppeln (PIN meist 1234 oder 0000). Danach erscheint ein COM-Port „Serielle Standardverbindung über Bluetooth“, meist ist der ausgehende der richtige. Alternativ die MAC-Adresse eintragen.",
+  ble: "Für Adapter, die sich nicht koppeln lassen (z. B. vLinker, Veepeak BLE, iOS-Adapter). Nicht in Windows koppeln, sondern hier suchen. Braucht das Python-Paket „bleak“.",
+  wifi: "Laptop mit dem WLAN des Adapters verbinden (heißt oft „WiFi_OBDII“). Standard ist 192.168.0.10, Port 35000; manche nutzen 192.168.4.1 und Port 35000.",
+};
+function connMode() {
+  const m = $("#mode").value;
+  $("#port-row").style.display = m === "usb" || m === "bt" ? "" : "none";
+  $("#bt-row").style.display = m === "bt" ? "" : "none";
+  $("#ble-row").style.display = m === "ble" ? "" : "none";
+  $("#wifi-row").style.display = m === "wifi" ? "" : "none";
+  $("#conn-hint").textContent = CONN_HINTS[m] || "";
+  if (m === "usb" || m === "bt") loadPorts();
+}
+$("#mode").addEventListener("change", connMode);
 $("#btn-ports").addEventListener("click", loadPorts);
 async function loadPorts() {
-  const ports = await api("ports");
-  $("#port").innerHTML = ports.length ? ports.map((p) => `<option value="${esc(p.device)}">${esc(p.device)} – ${esc(p.description)}</option>`).join("")
-    : `<option value="">Kein COM-Port gefunden (Adapter eingesteckt? Treiber?)</option>`;
+  const bt = $("#mode").value === "bt";
+  let ports = await api("ports");
+  // Bluetooth-Ports bei „Bluetooth“ nach oben, bei „USB“ nach unten
+  ports = ports.slice().sort((a, b) => (bt ? b.bluetooth - a.bluetooth : a.bluetooth - b.bluetooth));
+  $("#port").innerHTML = ports.length ? ports.map((p) => `<option value="${esc(p.device)}">${esc(p.device)} – ${esc(p.description)}${p.bluetooth ? " (Bluetooth)" : ""}</option>`).join("")
+    : `<option value="">${bt ? "Kein Port (gekoppelt?)" : "Kein COM-Port gefunden (Adapter eingesteckt? Treiber?)"}</option>`;
 }
+$("#btn-ble").addEventListener("click", async () => {
+  const btn = $("#btn-ble"); btn.disabled = true;
+  $("#ble-dev").innerHTML = `<option value="">Suche läuft (5 s) …</option>`;
+  try {
+    const r = await api("ble/scan");
+    if (!r.available) {
+      $("#ble-dev").innerHTML = `<option value="">„bleak“ fehlt</option>`;
+      alert("Für Bluetooth LE fehlt das Python-Paket „bleak“.\nIm App-Ordner einmal ausführen:\n.venv\\Scripts\\python.exe -m pip install bleak\n(start.bat versucht das beim Start automatisch.)");
+    } else {
+      $("#ble-dev").innerHTML = r.devices.length ? r.devices.map((d) => `<option value="${esc(d.address)}">${esc(d.name || "(ohne Namen)")}${d.obd ? " ★" : ""} – ${esc(d.address)}</option>`).join("")
+        : `<option value="">Nichts gefunden (Auto an? Adapter blinkt?)</option>`;
+    }
+  } catch (e) { $("#ble-dev").innerHTML = `<option value="">Suche fehlgeschlagen</option>`; alert("Bluetooth-Suche fehlgeschlagen:\n" + e.message); }
+  btn.disabled = false;
+});
 $("#btn-connect").addEventListener("click", async () => {
   $("#btn-connect").disabled = true; $("#conn-text").textContent = "Verbinde …";
-  try { await api("connect", { mode: $("#mode").value, port: $("#port").value }); }
+  const m = $("#mode").value;
+  const body = { mode: m };
+  if (m === "usb") body.port = $("#port").value;
+  if (m === "bt") { body.port = $("#port").value; body.address = $("#bt-mac").value.trim(); }
+  if (m === "ble") body.address = $("#ble-dev").value;
+  if (m === "wifi") { body.host = $("#wifi-host").value.trim(); body.tcp_port = $("#wifi-port").value.trim(); }
+  try { await api("connect", body); }
   catch (e) { alert("Verbindung fehlgeschlagen:\n" + e.message); }
   $("#btn-connect").disabled = false; tick(); slow();
 });
@@ -76,7 +111,7 @@ async function tick() {
   $("#btn-connect").style.display = st.connected ? "none" : ""; $("#btn-disconnect").style.display = st.connected ? "" : "none";
   $("#vin").textContent = S.vin || "";
   const ban = st.mode === "sim" ? `<div class="banner sim"><span><b>Simulation.</b> Die Werte kommen von einem simulierten Kona im Zeitraffer. Seine echte Kapazität ist absichtlich 93 %, damit du siehst, was die SOH-Schätzung leistet. Die Daten landen in einer eigenen Datenbank.</span></div>`
-    : !st.connected ? `<div class="banner"><span><b>Nicht verbunden.</b> Wähle links „OBD-Adapter (USB)“ und den COM-Port, oder starte die Simulation. Gespeicherte Daten bleiben sichtbar.</span></div>` : "";
+    : !st.connected ? `<div class="banner"><span><b>Nicht verbunden.</b> Wähle links deinen OBD-Adapter (USB, Bluetooth oder WLAN), oder starte die Simulation. Gespeicherte Daten bleiben sichtbar.</span></div>` : "";
   if ($("#banner").innerHTML !== ban) $("#banner").innerHTML = ban;
   render();
 }

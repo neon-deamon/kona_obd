@@ -1,8 +1,8 @@
 # Kona EV Monitor
 
-Liest per OBD2-Adapter (ELM327, USB) die Daten eines **Hyundai Kona Elektro (64 kWh mit 98 Zellen oder 39,2 kWh mit 90 Zellen, 2019–2023)** aus, speichert alles in einer SQLite-Datenbank und zeigt sie live im Browser. Schwerpunkt ist die Hochvoltbatterie: alle Zellspannungen (98 bzw. 90, wird automatisch erkannt), SOC, SOH laut BMS und eine eigene Schätzung des echten SOH.
+Liest per OBD2-Adapter (ELM327 über USB, Bluetooth, Bluetooth LE oder WLAN) die Daten eines **Hyundai Kona Elektro (64 kWh mit 98 Zellen oder 39,2 kWh mit 90 Zellen, 2019–2023)** aus, speichert alles in einer SQLite-Datenbank und zeigt sie live im Browser. Schwerpunkt ist die Hochvoltbatterie: alle Zellspannungen (98 bzw. 90, wird automatisch erkannt), SOC, SOH laut BMS und eine eigene Schätzung des echten SOH.
 
-Läuft komplett lokal und offline, keine Cloud, keine Zusatzbibliotheken außer `pyserial`.
+Läuft komplett lokal und offline, keine Cloud, keine Zusatzbibliotheken außer `pyserial` (und optional `bleak` für Bluetooth-LE-Adapter).
 
 ![Übersicht (Simulationsmodus)](docs/screenshots/uebersicht.png)
 
@@ -29,12 +29,18 @@ Beim ersten Start wird automatisch eine eigene Python-Umgebung (`.venv`) angeleg
 
 ## Mit dem Auto verbinden
 
-1. Adapter in die OBD-Buchse stecken (Kona: Fahrerseite unten links, hinter der Abdeckung) und per USB an den Laptop.
+1. Adapter in die OBD-Buchse stecken (Kona: Fahrerseite unten links, hinter der Abdeckung).
 2. Auto einschalten (**READY** oder zumindest Zündung an). Das BMS antwortet nur, wenn das Auto wach ist.
-3. In der Oberfläche oben **„OBD-Adapter (USB)“** wählen, den COM-Port auswählen (↻ sucht neu), **Verbinden**.
-4. Der Adapter wird automatisch erkannt (Baudrate 38400/115200/…); oben steht dann „Daten werden empfangen“.
+3. Links unten den Adaptertyp wählen, Verbindungsdaten angeben, **Verbinden**. Oben steht dann „Daten werden empfangen“.
 
-Wird kein COM-Port angezeigt: Im Geräte-Manager unter „Anschlüsse (COM & LPT)“ nachsehen. Viele günstige Adapter brauchen einen **CH340**- oder **FTDI**-Treiber. Direkt per Kommandozeile geht es auch: `start.bat --port COM3`.
+| Adapter | So geht's | Kommandozeile |
+|---|---|---|
+| **USB** | COM-Port auswählen (↻ sucht neu). Baudrate wird automatisch erkannt (38400/115200/…). Kein COM-Port? Im Geräte-Manager unter „Anschlüsse (COM & LPT)“ nachsehen; viele günstige Adapter brauchen einen **CH340**- oder **FTDI**-Treiber. | `start.bat --port COM3` |
+| **Bluetooth** (klassisch, z. B. die meisten blauen ELM327-Clones, OBDLink LX) | Adapter erst in den Windows-Bluetooth-Einstellungen **koppeln** (PIN meist `1234` oder `0000`). Windows legt dafür COM-Ports an („Serielle Standardverbindung über Bluetooth“); in der Liste stehen sie oben, meist ist der *ausgehende* Port der richtige. Alternativ die MAC-Adresse eintragen, dann verbindet die App direkt per RFCOMM. | `start.bat --port COM7` oder `start.bat --bt 00:1D:A5:68:98:8B` |
+| **Bluetooth LE** (z. B. vLinker FS/MC, Veepeak BLE, „iOS“-Adapter, Kiwi 3) | **Nicht** in Windows koppeln. Auf ↻ klicken, die App sucht 5 s nach Geräten (OBD-typische Namen mit ★), dann auswählen. Braucht das Python-Paket `bleak`, das `start.bat` beim Start automatisch mitinstalliert (sonst: `.venv\Scripts\python.exe -m pip install bleak`). | `start.bat --ble-scan`, dann `start.bat --ble ADRESSE` |
+| **WLAN** (z. B. „WiFi_OBDII“-Adapter) | Laptop mit dem WLAN des Adapters verbinden (dann ist meist kein Internet da, das ist normal). Standard ist `192.168.0.10`, Port `35000`; manche Adapter nutzen `192.168.4.1`. | `start.bat --wifi` oder `start.bat --wifi 192.168.4.1:35000` |
+
+Bluetooth und WLAN sind nach dem gleichen ELM327-Befehlssatz umgesetzt wie USB, aber **noch an keinem echten Adapter getestet** (der WLAN-Weg ist mit einem nachgebauten Adapter in `tests/test_transports.py` geprüft). Funkadapter sind etwas langsamer, die Zellspannungen kommen dann seltener.
 
 > Hinweis: Lass die App nicht stundenlang bei ausgeschaltetem Auto laufen, das Abfragen hält Steuergeräte wach und belastet die 12V-Batterie. Die App liest ausschließlich (Dienste 0x21/0x22/0x1A, OBD-Modus 03/07). Es wird nichts geschrieben und kein Fehlerspeicher gelöscht.
 
@@ -70,9 +76,9 @@ Zellspreizung (Warnung ab 60 mV, kritisch ab 120 mV, nur bei geringer Last), Zel
 
 * Abfragen: BMS `7E4` (`220101`–`220106`), VCU `7E2` (`2101`, `2102`, `1A80`), MCU `7E3`, Klima `7B3` (`220100`), Kombiinstrument `7C6` (`22B002`), BCM/TPMS `7A0` (`22C00B`), OBC `7E5`.
 * Dekodierung nach dem Open Vehicle Monitoring System (Modul *vehicle_kianiroev*, gilt für Kona/e-Niro 64 kWh) und der Community-Sammlung *OBD-PIDs-for-HKMC-EVs*. Werte, die dort nicht eindeutig belegt sind, stehen in der PID-Liste als „prüfen“. Weil alle Rohantworten gespeichert werden, lassen sie sich später korrigieren und neu auswerten.
-* Struktur: `konadash/protocol.py` (ISO-TP), `pids.py` (Definitionen), `elm327.py` (Adapter), `simulator.py`, `collector.py` (Abfrageschleife), `analytics.py` (SOH, Fahrten, Laden, Alarme), `storage.py` (SQLite), `server.py` (API), `web/` (Oberfläche).
+* Struktur: `konadash/protocol.py` (ISO-TP), `pids.py` (Definitionen), `elm327.py` (Adapter über USB, Bluetooth, BLE, WLAN), `simulator.py`, `collector.py` (Abfrageschleife), `analytics.py` (SOH, Fahrten, Laden, Alarme), `storage.py` (SQLite), `server.py` (API), `web/` (Oberfläche).
 
-Optionen: `python -m konadash --help` (u. a. `--sim-speed 20` für schnelleren Zeitraffer, `--http-port`, `--data`, `--debug`).
+Optionen: `python -m konadash --help` (u. a. `--port`, `--bt`, `--ble`, `--ble-scan`, `--wifi`, `--sim-speed 20` für schnelleren Zeitraffer, `--http-port`, `--data`, `--debug`).
 
 ## Fremdkomponenten
 
