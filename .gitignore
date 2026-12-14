@@ -1,0 +1,27 @@
+# Eigene Fahrzeugdaten, Aufzeichnungen, Sicherungen und Exporte nie einchecken
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.csv
+*.log
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+*.egg-info/
+
+# Editor / System
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

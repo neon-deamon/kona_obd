@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kona EV Monitor</title>
+<link rel="stylesheet" href="style.css">
+<meta name="color-scheme" content="dark">
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand"><div class="name">Kona <span>EV</span> Monitor</div><div class="vin" id="vin"></div></div>
+  <nav id="nav">
+    <button data-tab="overview" class="active"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Übersicht</button>
+    <button data-tab="battery"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2M6 10v4M10 10v4M14 10v4"/></svg>Hochvolt-Batterie</button>
+    <button data-tab="charging"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Laden & Kapazität</button>
+    <button data-tab="trips"><svg viewBox="0 0 24 24"><path d="M4 19c4 0 4-6 8-6s4 6 8 6M4 5h6M14 5h6"/><circle cx="12" cy="13" r="1.5"/></svg>Fahrten & Verbrauch</button>
+    <button data-tab="vehicle"><svg viewBox="0 0 24 24"><path d="M3 16v-4l2-5h14l2 5v4z"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/></svg>Fahrzeug, 12V, Reifen</button>
+    <button data-tab="history"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>Historie & Export</button>
+    <button data-tab="records"><svg viewBox="0 0 24 24"><path d="M3 7h18v13H3z"/><path d="M3 7l2-3h14l2 3M9 11h6"/></svg>Aufzeichnungen</button>
+    <button data-tab="modding"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg>Modding</button>
+    <button data-tab="diag"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Diagnose</button>
+  </nav>
+  <div class="conn">
+    <div class="status"><span class="dot" id="conn-dot"></span><span id="conn-text">Nicht verbunden</span></div>
+    <select id="mode" aria-label="Datenquelle">
+      <option value="sim">Simulation</option>
+      <option value="elm">OBD-Adapter (USB)</option>
+    </select>
+    <div class="row" id="port-row" style="display:none"><select id="port" aria-label="COM-Port" style="flex:1"></select><button id="btn-ports" title="COM-Ports neu suchen" aria-label="COM-Ports neu suchen" style="flex:none">↻</button></div>
+    <div class="row"><button id="btn-connect" class="primary">Verbinden</button><button id="btn-disconnect" style="display:none">Trennen</button></div>
+  </div>
+</aside>
+<main>
+  <div id="banner"></div>
+
+  <!-- ================================================= Übersicht -->
+  <section class="tab active" id="tab-overview">
+    <div class="page-head"><h1>Übersicht</h1><p>Dein Kona und sein Akku auf einen Blick.</p></div>
+    <div class="car-stage" id="car-stage">
+      <div class="car-view">
+        <div id="car3d" aria-label="3D-Modell des Kona Elektro, mit der Maus drehbar"></div>
+        <div class="car-hint">Ziehen zum Drehen · Mausrad zum Zoomen · Doppelklick setzt zurück</div>
+        <svg class="car" id="car" viewBox="112 18 608 284" role="img" aria-label="Kona Elektro von oben mit Türen, Klappen und Licht">
+          <defs>
+            <linearGradient id="g-body" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#22262d"/><stop offset=".22" stop-color="#3d434d"/>
+              <stop offset=".5" stop-color="#4b525d"/><stop offset=".78" stop-color="#3d434d"/><stop offset="1" stop-color="#22262d"/>
+            </linearGradient>
+            <linearGradient id="g-hood" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#454c57"/><stop offset=".6" stop-color="#525a66"/><stop offset="1" stop-color="#3a4049"/>
+            </linearGradient>
+            <linearGradient id="g-glass" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#1b2633"/><stop offset=".45" stop-color="#0b1016"/><stop offset=".55" stop-color="#151e28"/><stop offset="1" stop-color="#07090d"/>
+            </linearGradient>
+            <linearGradient id="g-beam" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#eaf6ff" stop-opacity=".55"/><stop offset="1" stop-color="#eaf6ff" stop-opacity="0"/>
+            </linearGradient>
+            <radialGradient id="g-floor" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#3fc1e8" stop-opacity=".16"/><stop offset=".6" stop-color="#3fc1e8" stop-opacity=".05"/><stop offset="1" stop-color="#3fc1e8" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="g-cabin" cx=".5" cy=".5" r=".6">
+              <stop offset="0" stop-color="#ffdcaa" stop-opacity=".9"/><stop offset="1" stop-color="#c88a3c" stop-opacity=".35"/>
+            </radialGradient>
+            <filter id="f-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+            <filter id="f-shadow" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="10"/></filter>
+          </defs>
+
+          <!-- Boden: Fahrbahnmarkierung (bewegt sich bei Fahrt), Leuchtfeld, Schatten -->
+          <g class="road"><line x1="0" y1="22" x2="720" y2="22"/><line x1="0" y1="298" x2="720" y2="298"/></g>
+          <ellipse class="floor" cx="355" cy="160" rx="300" ry="150" fill="url(#g-floor)"/>
+          <rect x="150" y="78" width="420" height="168" rx="70" fill="#000" opacity=".55" filter="url(#f-shadow)"/>
+
+          <!-- Scheinwerferkegel -->
+          <g class="beams">
+            <path d="M560,108 L720,52 L720,150 Z" fill="url(#g-beam)"/>
+            <path d="M560,212 L720,268 L720,170 Z" fill="url(#g-beam)"/>
+          </g>
+          <!-- Ladekabel (nur beim Laden) -->
+          <path class="cable" d="M566,160 C610,160 620,214 720,226" fill="none"/>
+
+          <!-- Reifen -->
+          <g fill="#0b0d10">
+            <rect x="438" y="56" width="66" height="22" rx="7"/><rect x="438" y="242" width="66" height="22" rx="7"/>
+            <rect x="196" y="56" width="66" height="22" rx="7"/><rect x="196" y="242" width="66" height="22" rx="7"/>
+          </g>
+          <!-- Außenspiegel -->
+          <g class="mirror" fill="#2b3038" stroke="#5a626e" stroke-width=".8">
+            <path d="M398,70 L392,50 C392,45 405,44 410,48 L414,70 Z"/>
+            <path d="M398,250 L392,270 C392,275 405,276 410,272 L414,250 Z"/>
+          </g>
+
+          <!-- Karosserie -->
+          <path class="body" d="M190,70 C300,64 420,64 482,68 C532,71 557,92 562,128 L563,192 C557,228 532,249 482,252 C420,256 300,256 190,250 C164,248 151,230 149,202 L149,118 C151,90 164,72 190,70 Z" fill="url(#g-body)"/>
+          <!-- Fronthaube -->
+          <g class="hood" id="car-hood">
+            <path d="M446,80 C504,78 546,94 554,130 L555,190 C546,226 504,242 446,240 C438,200 438,120 446,80 Z" fill="url(#g-body)" stroke="#1a1d22" stroke-width="1.2"/>
+            <path d="M446,80 C504,78 546,94 554,130 L555,190 C546,226 504,242 446,240 C438,200 438,120 446,80 Z" fill="url(#g-hood)" opacity=".35"/>
+            <path d="M470,104 C500,110 520,130 522,160 C520,190 500,210 470,216" fill="none" stroke="#69717d" stroke-width=".8" opacity=".5"/>
+          </g>
+          <!-- Frontscheibe, Glasdach, Heckscheibe -->
+          <path d="M440,90 C447,130 447,190 440,230 L392,222 C385,190 385,130 392,98 Z" fill="url(#g-glass)" stroke="#11161c"/>
+          <rect x="238" y="96" width="150" height="128" rx="16" fill="url(#g-glass)" stroke="#11161c"/>
+          <path d="M262,104 L372,104 L352,120 L262,120 Z" fill="#fff" opacity=".05"/>
+          <g stroke="#8b94a1" stroke-width="2.4" stroke-linecap="round" opacity=".7"><line x1="240" y1="92" x2="396" y2="92"/><line x1="240" y1="228" x2="396" y2="228"/></g>
+          <!-- Heckklappe mit Heckscheibe -->
+          <g class="tailgate" id="car-trunk">
+            <path d="M234,98 L234,222 C210,216 196,198 194,160 C196,122 210,104 234,98 Z" fill="url(#g-glass)" stroke="#11161c"/>
+            <path d="M194,84 C170,86 153,100 151,124 L151,196 C153,220 170,234 194,236 C190,200 190,120 194,84 Z" fill="url(#g-body)" stroke="#1a1d22" stroke-width="1.2"/>
+          </g>
+          <!-- Rücklichter -->
+          <g class="tail">
+            <path d="M156,100 C162,88 172,80 186,76"/><path d="M156,220 C162,232 172,240 186,244"/>
+          </g>
+          <!-- Tagfahrlicht (schmale LED-Linie) und Ladeklappe im geschlossenen Kühlergrill -->
+          <g class="drl"><path d="M512,76 C536,82 552,96 558,116"/><path d="M512,244 C536,238 552,224 558,204"/></g>
+          <rect class="port" x="552" y="146" width="9" height="22" rx="3"/>
+          <!-- Blinker / Warnblinker -->
+          <g class="blink">
+            <circle cx="548" cy="92" r="5"/><circle cx="548" cy="228" r="5"/><circle cx="160" cy="94" r="4.5"/><circle cx="160" cy="226" r="4.5"/>
+            <circle cx="398" cy="50" r="3.5"/><circle cx="398" cy="270" r="3.5"/>
+          </g>
+
+          <!-- Türöffnungen (sichtbar, wenn eine Tür offen ist: Innenraumlicht) -->
+          <g class="doorway">
+            <rect id="dw-fl" x="330" y="70" width="78" height="24" rx="4" fill="url(#g-cabin)"/>
+            <rect id="dw-rl" x="250" y="70" width="74" height="24" rx="4" fill="url(#g-cabin)"/>
+            <rect id="dw-fr" x="330" y="226" width="78" height="24" rx="4" fill="url(#g-cabin)"/>
+            <rect id="dw-rr" x="250" y="226" width="74" height="24" rx="4" fill="url(#g-cabin)"/>
+          </g>
+
+          <!-- Türen: Scharnier vorne, schwenken nach außen -->
+          <g class="door" id="door-fl" style="transform-origin:410px 70px"><path d="M330,62 L410,61 L410,78 L330,79 Z"/><line x1="336" y1="74" x2="404" y2="73"/></g>
+          <g class="door" id="door-rl" style="transform-origin:326px 70px"><path d="M250,63 L326,62 L326,79 L250,80 Z"/><line x1="256" y1="75" x2="320" y2="74"/></g>
+          <g class="door right" id="door-fr" style="transform-origin:410px 250px"><path d="M330,258 L410,259 L410,242 L330,241 Z"/><line x1="336" y1="246" x2="404" y2="247"/></g>
+          <g class="door right" id="door-rr" style="transform-origin:326px 250px"><path d="M250,257 L326,258 L326,241 L250,240 Z"/><line x1="256" y1="245" x2="320" y2="246"/></g>
+          <!-- Fugen -->
+          <g stroke="#15181d" stroke-width="1.4"><line x1="410" y1="66" x2="410" y2="92"/><line x1="326" y1="65" x2="326" y2="92"/><line x1="410" y1="254" x2="410" y2="228"/><line x1="326" y1="255" x2="326" y2="228"/></g>
+
+          <!-- Schloss-Symbol auf dem Glasdach -->
+          <g class="lockmark" transform="translate(313 160)">
+            <rect x="-9" y="-3" width="18" height="14" rx="3"/><path class="shackle" d="M-5,-3 L-5,-8 C-5,-14 5,-14 5,-8 L5,-3" fill="none"/>
+          </g>
+        </svg>
+        <div class="car-badge" id="car-badge">Fahrzeugstatus</div>
+      </div>
+      <div class="car-status">
+        <h2>Fahrzeug <span class="sub" id="car-sub">Kona Elektro, Dark Knight</span></h2>
+        <ul id="car-list"></ul>
+        <p class="small muted" id="car-note">Türen, Schloss und Licht kommen vom Gateway-Steuergerät (IGPM). Die Bitbelegung stammt aus der Community (OVMS) und ist an deinem Auto noch zu bestätigen.</p>
+      </div>
+    </div>
+    <div class="ov-hero">
+      <div class="pack-card">
+        <div class="pack-top">
+          <div class="soc-big" id="hero-soc">–<small>%</small></div>
+          <div class="soc-meta" id="hero-meta">Ladezustand laut Batteriesteuergerät</div>
+        </div>
+        <div class="pack"><div class="pack-body"><div class="pack-fill" id="hero-fill" style="width:0%"></div></div><div class="pack-cap"></div></div>
+        <div class="cellband" id="cellband" aria-label="Alle Zellen, eingefärbt nach Abweichung vom Mittel"></div>
+        <div class="band-legend"><span id="band-info">Zellspannungen werden geladen</span><span class="band-scale">unter Mittel <i></i> über Mittel</span></div>
+      </div>
+      <div class="side-stack">
+        <div class="health"><h2>Akku-Gesundheit</h2><div id="ov-health"></div></div>
+        <div class="health"><h2>Hinweise</h2><div id="ov-alarms"></div></div>
+      </div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid g2">
+      <div class="card"><h2>Leistung <span class="sub">letzte 30 min, positiv = Entladen</span></h2><div class="chart" id="ov-power"></div></div>
+      <div class="card"><h2>Ladezustand <span class="sub">letzte 30 min</span></h2><div class="chart" id="ov-soc"></div></div>
+    </div>
+  </section>
+
+  <!-- ================================================= Batterie -->
+  <section class="tab" id="tab-battery">
+    <div class="page-head"><h1>Hochvolt-Batterie</h1><p>Alle Zellen, Temperaturen und wie gesund der Akku wirklich ist.</p></div>
+    <div class="kpis" id="bat-kpis"></div>
+    <div class="card">
+      <h2><span id="bat-ncells-title">Alle 98 Zellspannungen</span>
+        <span class="seg" id="cell-mode"><button data-m="abs" class="active">Spannung</button><button data-m="dev">Abweichung vom Mittel</button></span>
+        <span class="sub">Auflösung des BMS: 20 mV</span></h2>
+      <div class="chart" id="bat-cells"></div>
+      <div class="row small muted" id="bat-cellstats"></div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="card">
+        <h2>SOH: Angabe des BMS vs. eigene Schätzung</h2>
+        <div id="soh-compare"></div>
+        <h3>Aktuelles Messfenster</h3>
+        <div id="soh-live"></div>
+        <details><summary>Wie wird der echte SOH geschätzt?</summary>
+          <div class="explain">
+            <p>Das BMS zählt <b>Ampere-Stunden</b> und <b>kWh</b>, die in den Akku hinein- und herausfließen (Coulomb-Zähler, kumuliert seit Produktion). Gleichzeitig kennt es den <b>Ladezustand (SOC)</b>.</p>
+            <p>Zwischen zwei Zeitpunkten gilt: <b>Kapazität = netto entnommene Ah ÷ SOC-Differenz</b>. Beispiel: 54 Ah entnommen, SOC fällt von 80 % auf 50 % → 54 ÷ 0,30 = 180 Ah = 100 % von 180 Ah Nennkapazität.</p>
+            <p>Damit die Schätzung belastbar ist, braucht es eine große SOC-Differenz (ab 10 %, besser 30 %+). Die SOC-Auflösung von 0,5 % erzeugt sonst große Unsicherheit. Am genauesten wird es, wenn der Wagen vor Start und Ende des Fensters eine Weile steht, weil das BMS den SOC dann über die Ruhespannung nachkalibriert. Mehrere Fenster werden nach SOC-Differenz gewichtet gemittelt.</p>
+            <p>Der Kona meldet in den ersten Jahren oft <b>100 % SOH</b>, weil Hyundai einen Puffer einrechnet. Die eigene Schätzung zeigt, wie viel Kapazität tatsächlich nutzbar ist. Die kWh-Variante hängt zusätzlich von Spannung und Temperatur ab und dient als Gegenprobe.</p>
+          </div></details>
+        <h3>Gespeicherte Schätzungen</h3>
+        <div class="scroll" style="max-height:220px"><table id="soh-table"></table></div>
+      </div>
+      <div class="card">
+        <h2>Temperaturen</h2>
+        <div class="kpis" id="bat-temps"></div>
+        <h3>Temperatur-Heatmap (Module, Kühlmittel, Heizung)</h3>
+        <div class="seg" id="heat-range"><button data-r="1800" class="active">30 min</button><button data-r="7200">2 h</button><button data-r="86400">24 h</button></div>
+        <div class="chart" id="bat-heat" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="card">
+        <h2>Zell-Balance: Langzeit-Drift <span class="sub" id="drift-info"></span></h2>
+        <div class="explain small">Mittlere Abweichung jeder Zelle vom Pack-Mittel über alle gespeicherten Momentaufnahmen (nur bei geringer Last). Zellen, die dauerhaft darunter liegen, besonders bei niedrigem SOC, deuten auf geringere Kapazität oder höheren Innenwiderstand hin.</div>
+        <div class="chart" id="drift-chart"></div>
+        <div id="drift-list" class="small"></div>
+      </div>
+      <div class="card">
+        <h2>Zellspreizung über die Zeit</h2>
+        <div class="chart" id="spread-chart"></div>
+        <div class="explain small">Spreizung = höchste minus niedrigste Zelle. Unter Last steigt sie natürlich an; ein dauerhafter Anstieg im Ruhezustand ist ein Hinweis auf Alterung oder fehlende Balancierung (Balancierung passiert v. a. beim Laden auf 100 %).</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================= Laden -->
+  <section class="tab" id="tab-charging">
+    <div class="page-head"><h1>Laden & Kapazität</h1><p>Jeder Ladevorgang mit Kurve, dazu der Test der echten Kapazität.</p></div>
+    <div class="grid g2">
+      <div class="card"><h2>Aktueller Ladevorgang</h2><div id="chg-live"></div></div>
+      <div class="card">
+        <h2>Kapazitätstest (echte kWh)</h2>
+        <div class="explain small">Starte den Test bei möglichst hohem SOC (z. B. nach dem Laden auf 100 % und etwas Standzeit), fahre normal und beende ihn bei niedrigem SOC (z. B. 15–20 %, nach kurzer Standzeit). Die App misst die tatsächlich entnommenen Ah/kWh und rechnet auf 100 % hoch. Je größer die SOC-Differenz, desto genauer.</div>
+        <div id="captest" style="margin-top:10px"></div>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="card"><h2>Ladevorgänge</h2><div class="scroll"><table id="chg-table"></table></div></div>
+      <div class="card"><h2>Ladekurve <span class="sub" id="chg-curve-title">Ladevorgang in der Tabelle auswählen</span></h2>
+        <div class="chart" id="chg-curve"></div><div class="chart" id="chg-curve-temp"></div></div>
+    </div>
+  </section>
+
+  <!-- ================================================= Fahrten -->
+  <section class="tab" id="tab-trips">
+    <div class="page-head"><h1>Fahrten & Verbrauch</h1><p>Automatisches Fahrtenbuch, Verbrauch und Reichweite.</p></div>
+    <div class="grid g3">
+      <div class="card"><h2>Laufende Fahrt</h2><div id="trip-live"></div></div>
+      <div class="card"><h2>Reichweitenprognose</h2><div id="range"></div></div>
+      <div class="card"><h2>Rekuperation</h2><div id="regen"></div></div>
+    </div>
+    <div class="grid g2" style="margin-top:12px">
+      <div class="card"><h2>Energie nach Verwendung <span class="sub">alle Fahrten</span></h2><div id="cons-break"></div>
+        <div class="explain small">Über OBD ist der Gesamtstrom des Akkus messbar, nicht jeder Verbraucher einzeln. Die App trennt deshalb nach Fahrsituation: Energie in Bewegung (Antrieb inkl. Heizung/Klima), im Stand (Heizung, Klima, Elektronik) und zurückgewonnene Bremsenergie.</div></div>
+      <div class="card"><h2>Verbrauch nach Geschwindigkeit <span class="sub">kWh/100 km</span></h2><div id="cons-speed"></div></div>
+      <div class="card"><h2>Verbrauch vs. Außentemperatur <span class="sub">je Fahrt</span></h2><div class="chart" id="cons-temp"></div></div>
+      <div class="card"><h2>Summen</h2><div id="cons-sum"></div></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h2>Fahrtenbuch <span class="sub"><a href="/api/export/trips.csv">als CSV/Excel exportieren</a></span></h2>
+      <div class="scroll" style="max-height:520px"><table id="trip-table"></table></div>
+    </div>
+  </section>
+
+  <!-- ================================================= Fahrzeug -->
+  <section class="tab" id="tab-vehicle">
+    <div class="page-head"><h1>Fahrzeug, 12V & Reifen</h1><p>Reifendruck, Bordnetzbatterie und die Zähler des Steuergeräts.</p></div>
+    <div class="grid g2">
+      <div class="card"><h2>Reifendruck (TPMS)</h2><div id="tpms"></div></div>
+      <div class="card"><h2>12V-Batterie</h2><div class="kpis" id="aux-kpis"></div><div id="aux-eval" class="explain small"></div>
+        <div class="chart" id="aux-chart"></div></div>
+      <div class="card"><h2>Fahrzeug</h2><table id="veh-table"></table></div>
+      <div class="card"><h2>Lebensdauer-Zähler (BMS)</h2><table id="life-table"></table></div>
+    </div>
+  </section>
+
+  <!-- ================================================= Historie -->
+  <section class="tab" id="tab-history">
+    <div class="page-head"><h1>Historie & Export</h1><p>Alle gespeicherten Messwerte über die Zeit, exportierbar für Excel.</p></div>
+    <div class="card">
+      <div class="row">
+        <div class="seg" id="hist-range">
+          <button data-r="3600" class="active">1 h</button><button data-r="21600">6 h</button><button data-r="86400">24 h</button>
+          <button data-r="604800">7 Tage</button><button data-r="2592000">30 Tage</button><button data-r="0">Alles</button>
+        </div>
+        <span class="spacer"></span><span class="small muted">Alle Zeiten in deiner lokalen Zeit</span>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:12px" id="hist-charts"></div>
+    <div class="card" style="margin-top:12px">
+      <h2>Export (CSV, öffnet direkt in Excel)</h2>
+      <div class="row" id="exports"></div>
+      <p class="small muted">Datenbank-Datei (SQLite, alle Rohdaten): <span class="mono" id="dbpath"></span></p>
+    </div>
+  </section>
+
+  <!-- ================================================= Aufzeichnungen -->
+  <section class="tab" id="tab-records">
+    <div class="page-head"><h1>Aufzeichnungen</h1><p>Jede Verbindung wird automatisch gespeichert. Öffne eine Aufzeichnung, um sie später in Ruhe anzusehen.</p></div>
+    <div class="card">
+      <div class="row">
+        <span class="small muted">Datenbank</span>
+        <div class="seg" id="rec-db"><button data-m="elm">Echtes Auto</button><button data-m="sim">Simulation</button></div>
+        <span class="small muted" id="rec-dbnote"></span>
+        <span class="spacer"></span>
+        <a id="rec-backup" href="/api/backup"><button>Sicherung herunterladen</button></a>
+      </div>
+      <div class="scroll" style="max-height:320px;margin-top:12px"><table id="rec-table"></table></div>
+    </div>
+    <div id="rec-detail" class="stack"></div>
+  </section>
+
+  <!-- ================================================= Modding -->
+  <section class="tab" id="tab-modding">
+    <div class="page-head"><h1>Modding</h1><p>Was sich beim Kona Elektro (2021) einstellen, codieren oder freischalten lässt, und wo die Grenze ist.</p></div>
+    <div class="mod-intro">
+      <div class="card explain">
+        <p>Die meisten „versteckten“ Funktionen des Kona stecken nicht hinter einem Code, sondern im Fahrzeugmenü des Infotainments. Echte Codierung der Steuergeräte geht nur mit dem Hyundai-Werkstatttester (GDS) und hängt von der verbauten Hardware ab. Einen ELM327-Adapter nutzt diese App bewusst <b>nur lesend</b>: Sie schreibt nichts ins Auto.</p>
+        <p>Jeder Vorschlag ist nach Risiko markiert. Garantie und Betriebserlaubnis sind bei Hochvolt-Komponenten kein Detail: Was die Batterie, das Laden oder vorgeschriebene Sicherheitsfunktionen verändert, lass die Finger davon.</p>
+      </div>
+      <div class="card"><h2>Risiko</h2><div class="risk-key">
+        <div><span class="badge good">Ohne Risiko</span> Offizielle Einstellung, jederzeit rückgängig</div>
+        <div><span class="badge warn">Mit Vorsicht</span> Werkstatt oder Diagnosemenü, kann Garantiefragen aufwerfen</div>
+        <div><span class="badge crit">Nicht machen</span> Illegal, gefährlich oder technisch nicht möglich</div>
+      </div></div>
+    </div>
+    <div id="mods"></div>
+  </section>
+
+  <!-- ================================================= Diagnose -->
+  <section class="tab" id="tab-diag">
+    <div class="page-head"><h1>Diagnose</h1><p>Fehlerspeicher, Steuergeräte, Alarme und Einstellungen.</p></div>
+    <div class="grid g2">
+      <div class="card"><h2>Fehlerspeicher (DTC) <button id="btn-dtc" class="primary" style="margin-left:auto">Auslesen</button></h2>
+        <div class="explain small">Liest gespeicherte und ausstehende Fehlercodes aller OBD-Steuergeräte. Es wird nichts gelöscht.</div>
+        <div class="scroll"><table id="dtc-table"></table></div></div>
+      <div class="card"><h2>Alarm-Verlauf</h2><div class="scroll"><table id="alarm-table"></table></div></div>
+      <div class="card"><h2>Steuergeräte-Scan <button id="btn-scan" style="margin-left:auto">Alle Steuergeräte abfragen</button></h2>
+        <div class="explain small">Fragt Teilenummer, Software-/Hardware-Version usw. aller bekannten Steuergeräte ab (nur lesend) und speichert alles.</div>
+        <div class="scroll"><table id="ecu-table"></table></div></div>
+      <div class="card"><h2>Einstellungen</h2><div id="settings"></div></div>
+      <div class="card"><h2>Abgefragte Werte (PIDs)</h2>
+        <div class="explain small">„prüfen“ = Position aus der Community, am eigenen Auto noch zu bestätigen. Rohantworten werden immer mitgespeichert.</div>
+        <div class="scroll"><table id="pid-table"></table></div></div>
+      <div class="card"><h2>Rohantworten &amp; Protokoll</h2>
+        <div class="scroll" style="max-height:200px"><table id="raw-table"></table></div>
+        <h3>Protokoll</h3><div class="scroll mono" style="max-height:200px" id="log"></div></div>
+    </div>
+  </section>
+</main>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }</script>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+<script type="module" src="car3d.js"></script>
+</body>
+</html>
